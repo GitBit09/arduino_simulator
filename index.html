@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arduino LED Simulator - FOSSEE OSHW</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Mono:wght@400;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-dark: #0a0e27;
+            --bg-card: #151933;
+            --border: #2a2f4f;
+            --text: #e4e6eb;
+            --text-dim: #9ca3af;
+            --accent: #00d9ff;
+            --accent-glow: rgba(0, 217, 255, 0.3);
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        body {
+            font-family: 'Space Mono', monospace;
+            background: var(--bg-dark);
+            color: var(--text);
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Component Palette */
+        .palette {
+            width: 280px;
+            background: var(--bg-card);
+            border-right: 1px solid var(--border);
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .palette h2 {
+            font-size: 16px;
+            margin-bottom: 20px;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .component-item {
+            background: var(--bg-dark);
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 12px;
+            cursor: grab;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .component-item:hover {
+            border-color: var(--accent);
+            box-shadow: 0 0 20px var(--accent-glow);
+            transform: translateY(-2px);
+        }
+
+        .component-item:active {
+            cursor: grabbing;
+        }
+
+        .component-name {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .component-desc {
+            font-size: 11px;
+            color: var(--text-dim);
+        }
+
+        /* Main Canvas Area */
+        .main-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Toolbar */
+        .toolbar {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .toolbar-left {
+            display: flex;
+            gap: 10px;
+        }
+
+        .toolbar-right {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: 2px solid var(--border);
+            background: var(--bg-dark);
+            color: var(--text);
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: 'Space Mono', monospace;
+            font-weight: 600;
+            font-size: 12px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            box-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        .btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: var(--bg-dark);
+        }
+
+        .btn-success {
+            background: var(--success);
+            border-color: var(--success);
+            color: white;
+        }
+
+        .btn-success:hover {
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.5);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            border-color: var(--danger);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.5);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Canvas and Code Split View */
+        .canvas-code-container {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .canvas-wrapper {
+            flex: 1;
+            background: var(--bg-dark);
+            position: relative;
+            overflow: hidden;
+        }
+
+        #canvas {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        .code-panel {
+            width: 0;
+            background: var(--bg-card);
+            border-left: 1px solid var(--border);
+            overflow: hidden;
+            transition: width 0.3s;
+        }
+
+        .code-panel.active {
+            width: 45%;
+        }
+
+        .code-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border);
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .code-content {
+            padding: 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            overflow-y: auto;
+            height: calc(100% - 50px);
+        }
+
+        pre {
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 20px;
+            overflow-x: auto;
+        }
+
+        .keyword { color: #ff79c6; }
+        .function { color: #50fa7b; }
+        .number { color: #bd93f9; }
+        .comment { color: #6272a4; font-style: italic; }
+        .string { color: #f1fa8c; }
+
+        /* Placed Components */
+        .placed-component {
+            position: absolute;
+            cursor: move;
+            user-select: none;
+        }
+
+        .arduino-board {
+            width: 200px;
+            height: 280px;
+            background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
+            border: 3px solid #2563eb;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(37, 99, 235, 0.3);
+            padding: 15px;
+            position: relative;
+        }
+
+        .board-label {
+            text-align: center;
+            font-weight: 700;
+            font-size: 14px;
+            color: white;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .pin-grid {
+            display: flex;
+            justify-content: space-between;
+            height: 100%;
+        }
+
+        .pin-column {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+        }
+
+        .pin {
+            width: 8px;
+            height: 8px;
+            background: #fbbf24;
+            border-radius: 50%;
+            position: relative;
+        }
+
+        .pin.active {
+            background: var(--accent);
+            box-shadow: 0 0 10px var(--accent);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .led-component {
+            width: 60px;
+            height: 80px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .led-bulb {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #374151;
+            border: 3px solid #4b5563;
+            position: relative;
+            transition: all 0.3s;
+        }
+
+        .led-bulb.on {
+            background: radial-gradient(circle, #fef08a 0%, #fbbf24 50%, #f59e0b 100%);
+            border-color: #fbbf24;
+            box-shadow: 0 0 30px #fbbf24, 0 0 60px rgba(251, 191, 36, 0.5);
+        }
+
+        .led-legs {
+            display: flex;
+            gap: 15px;
+        }
+
+        .led-leg {
+            width: 3px;
+            height: 20px;
+            background: #6b7280;
+            border-radius: 2px;
+        }
+
+        .button-component {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .button-body {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(180deg, #4b5563 0%, #374151 100%);
+            border: 2px solid #6b7280;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .button-body:active {
+            transform: scale(0.95);
+        }
+
+        .button-top {
+            width: 30px;
+            height: 30px;
+            background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+            border: 2px solid #b91c1c;
+            border-radius: 50%;
+            transition: all 0.2s;
+        }
+
+        .button-body:active .button-top {
+            transform: translateY(2px);
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.5);
+        }
+
+        .component-label {
+            font-size: 10px;
+            color: var(--text-dim);
+            text-align: center;
+            margin-top: 5px;
+        }
+
+        /* Pin Configuration Modal */
+        .pin-config {
+            position: absolute;
+            background: var(--bg-card);
+            border: 2px solid var(--accent);
+            border-radius: 8px;
+            padding: 15px;
+            z-index: 1000;
+            box-shadow: 0 4px 30px rgba(0, 217, 255, 0.3);
+            min-width: 200px;
+        }
+
+        .pin-config h3 {
+            font-size: 12px;
+            margin-bottom: 10px;
+            color: var(--accent);
+            text-transform: uppercase;
+        }
+
+        .pin-select {
+            width: 100%;
+            padding: 8px;
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text);
+            font-family: 'Space Mono', monospace;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        .pin-select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        /* Wire Connections */
+        .wire {
+            position: absolute;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .wire line {
+            stroke-width: 3;
+            stroke-linecap: round;
+        }
+
+        .wire.led-wire line {
+            stroke: #ef4444;
+            filter: drop-shadow(0 0 3px #ef4444);
+        }
+
+        .wire.button-wire line {
+            stroke: #3b82f6;
+            filter: drop-shadow(0 0 3px #3b82f6);
+        }
+
+        /* Status Bar */
+        .status-bar {
+            background: var(--bg-card);
+            border-top: 1px solid var(--border);
+            padding: 10px 20px;
+            font-size: 11px;
+            color: var(--text-dim);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-dim);
+        }
+
+        .status-indicator.running {
+            background: var(--success);
+            box-shadow: 0 0 8px var(--success);
+            animation: pulse 1s infinite;
+        }
+
+        /* Empty state */
+        .empty-state {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: var(--text-dim);
+            pointer-events: none;
+        }
+
+        .empty-state h3 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: var(--text);
+        }
+
+        .empty-state p {
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Component Palette -->
+        <div class="palette">
+            <h2>Components</h2>
+            <div class="component-item" draggable="true" data-component="arduino">
+                <div class="component-name">Arduino Uno</div>
+                <div class="component-desc">ATmega328P Board</div>
+            </div>
+            <div class="component-item" draggable="true" data-component="led">
+                <div class="component-name">LED</div>
+                <div class="component-desc">Light Emitting Diode</div>
+            </div>
+            <div class="component-item" draggable="true" data-component="button">
+                <div class="component-name">Push Button</div>
+                <div class="component-desc">Momentary Switch</div>
+            </div>
+        </div>
+
+        <!-- Main Area -->
+        <div class="main-area">
+            <!-- Toolbar -->
+            <div class="toolbar">
+                <div class="toolbar-left">
+                    <button class="btn" id="componentViewBtn">Circuit View</button>
+                    <button class="btn" id="codeViewBtn">Code View</button>
+                </div>
+                <div class="toolbar-right">
+                    <button class="btn btn-success" id="startBtn" disabled>▶ Start</button>
+                    <button class="btn btn-danger" id="stopBtn" disabled>■ Stop</button>
+                    <button class="btn" id="clearBtn">Clear Canvas</button>
+                </div>
+            </div>
+
+            <!-- Canvas and Code Container -->
+            <div class="canvas-code-container">
+                <div class="canvas-wrapper">
+                    <div id="canvas">
+                        <div class="empty-state">
+                            <h3>Drag Components Here</h3>
+                            <p>Start by dragging an Arduino Uno from the palette</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="code-panel" id="codePanel">
+                    <div class="code-header">Generated Arduino Code</div>
+                    <div class="code-content">
+                        <pre id="generatedCode"><span class="comment">// No components added yet</span></pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Status Bar -->
+            <div class="status-bar">
+                <div class="status-item">
+                    <span class="status-indicator" id="simStatus"></span>
+                    <span id="statusText">Ready</span>
+                </div>
+                <div class="status-item">
+                    <span>Components: <span id="componentCount">0</span></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Application State
+        const state = {
+            components: {},
+            arduino: null,
+            led: null,
+            button: null,
+            ledPin: 10,
+            buttonPin: 2,
+            running: false,
+            nextId: 1
+        };
+
+        // Available pins (D2-D13)
+        const availablePins = Array.from({length: 12}, (_, i) => i + 2);
+
+        // DOM Elements
+        const canvas = document.getElementById('canvas');
+        const codePanel = document.getElementById('codePanel');
+        const generatedCode = document.getElementById('generatedCode');
+        const componentViewBtn = document.getElementById('componentViewBtn');
+        const codeViewBtn = document.getElementById('codeViewBtn');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const statusText = document.getElementById('statusText');
+        const simStatus = document.getElementById('simStatus');
+        const componentCount = document.getElementById('componentCount');
+
+        // Drag and Drop
+        let draggedComponent = null;
+
+        document.querySelectorAll('.component-item').forEach(item => {
+            item.addEventListener('dragstart', (e) => {
+                draggedComponent = e.target.dataset.component;
+                e.dataTransfer.effectAllowed = 'copy';
+            });
+        });
+
+        canvas.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+        });
+
+        canvas.addEventListener('drop', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            addComponent(draggedComponent, x, y);
+            draggedComponent = null;
+        });
+
+        // Add Component
+        function addComponent(type, x, y) {
+            // Check component limits
+            if (type === 'arduino' && state.arduino) {
+                alert('Only one Arduino board allowed');
+                return;
+            }
+            if (type === 'led' && state.led) {
+                alert('Only one LED allowed in this version');
+                return;
+            }
+            if (type === 'button' && state.button) {
+                alert('Only one button allowed in this version');
+                return;
+            }
+
+            const id = 'comp_' + state.nextId++;
+            const component = createComponentElement(type, id, x, y);
+            canvas.appendChild(component);
+            
+            state.components[id] = { type, x, y, element: component };
+            
+            if (type === 'arduino') state.arduino = id;
+            if (type === 'led') state.led = id;
+            if (type === 'button') state.button = id;
+
+            updateComponentCount();
+            updateWiring();
+            generateCode();
+            updateSimulationButtons();
+            hideEmptyState();
+        }
+
+        // Create Component Element
+        function createComponentElement(type, id, x, y) {
+            const div = document.createElement('div');
+            div.className = 'placed-component';
+            div.id = id;
+            div.style.left = x + 'px';
+            div.style.top = y + 'px';
+
+            if (type === 'arduino') {
+                div.innerHTML = `
+                    <div class="arduino-board">
+                        <div class="board-label">Arduino UNO</div>
+                        <div class="pin-grid">
+                            <div class="pin-column">
+                                ${Array(6).fill('<div class="pin"></div>').join('')}
+                            </div>
+                            <div class="pin-column">
+                                ${Array(6).fill('<div class="pin"></div>').join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (type === 'led') {
+                div.innerHTML = `
+                    <div class="led-component">
+                        <div class="led-bulb" id="ledBulb"></div>
+                        <div class="led-legs">
+                            <div class="led-leg"></div>
+                            <div class="led-leg"></div>
+                        </div>
+                        <div class="component-label">LED (D${state.ledPin})</div>
+                    </div>
+                `;
+                div.addEventListener('click', () => showPinConfig('led', div));
+            } else if (type === 'button') {
+                div.innerHTML = `
+                    <div class="button-component">
+                        <div class="button-body">
+                            <div class="button-top"></div>
+                        </div>
+                        <div class="component-label">Button (D${state.buttonPin})</div>
+                    </div>
+                `;
+                
+                const buttonBody = div.querySelector('.button-body');
+                buttonBody.addEventListener('mousedown', () => {
+                    if (state.running) {
+                        updateLED(true);
+                    }
+                });
+                buttonBody.addEventListener('mouseup', () => {
+                    if (state.running) {
+                        updateLED(false);
+                    }
+                });
+                
+                div.addEventListener('click', (e) => {
+                    if (!e.target.closest('.button-body')) {
+                        showPinConfig('button', div);
+                    }
+                });
+            }
+
+            makeDraggable(div);
+            return div;
+        }
+
+        // Make component draggable
+        function makeDraggable(element) {
+            let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+            
+            element.addEventListener('mousedown', dragMouseDown);
+
+            function dragMouseDown(e) {
+                if (e.target.closest('.button-body, .pin-config')) return;
+                
+                e.preventDefault();
+                pos3 = e.clientX;
+                pos4 = e.clientY;
+                document.addEventListener('mouseup', closeDragElement);
+                document.addEventListener('mousemove', elementDrag);
+            }
+
+            function elementDrag(e) {
+                e.preventDefault();
+                pos1 = pos3 - e.clientX;
+                pos2 = pos4 - e.clientY;
+                pos3 = e.clientX;
+                pos4 = e.clientY;
+                element.style.top = (element.offsetTop - pos2) + "px";
+                element.style.left = (element.offsetLeft - pos1) + "px";
+                
+                updateWiring();
+            }
+
+            function closeDragElement() {
+                document.removeEventListener('mouseup', closeDragElement);
+                document.removeEventListener('mousemove', elementDrag);
+            }
+        }
+
+        // Pin Configuration
+        function showPinConfig(componentType, element) {
+            // Remove existing config
+            document.querySelectorAll('.pin-config').forEach(el => el.remove());
+
+            const config = document.createElement('div');
+            config.className = 'pin-config';
+            
+            const currentPin = componentType === 'led' ? state.ledPin : state.buttonPin;
+            const otherPin = componentType === 'led' ? state.buttonPin : state.ledPin;
+            
+            config.innerHTML = `
+                <h3>Configure ${componentType.toUpperCase()} Pin</h3>
+                <select class="pin-select" id="pinSelect">
+                    ${availablePins.map(pin => {
+                        const disabled = pin === otherPin && state.led && state.button;
+                        return `<option value="${pin}" ${pin === currentPin ? 'selected' : ''} ${disabled ? 'disabled' : ''}>
+                            Digital Pin ${pin}${disabled ? ' (Used)' : ''}
+                        </option>`;
+                    }).join('')}
+                </select>
+                <button class="btn" onclick="closePinConfig()">Close</button>
+            `;
+
+            const rect = element.getBoundingClientRect();
+            const canvasRect = canvas.getBoundingClientRect();
+            config.style.left = (rect.left - canvasRect.left + rect.width + 10) + 'px';
+            config.style.top = (rect.top - canvasRect.top) + 'px';
+            
+            canvas.appendChild(config);
+
+            document.getElementById('pinSelect').addEventListener('change', (e) => {
+                const newPin = parseInt(e.target.value);
+                if (componentType === 'led') {
+                    state.ledPin = newPin;
+                    element.querySelector('.component-label').textContent = `LED (D${newPin})`;
+                } else {
+                    state.buttonPin = newPin;
+                    element.querySelector('.component-label').textContent = `Button (D${newPin})`;
+                }
+                updateWiring();
+                generateCode();
+            });
+        }
+
+        window.closePinConfig = function() {
+            document.querySelectorAll('.pin-config').forEach(el => el.remove());
+        };
+
+        // Update Wiring
+        function updateWiring() {
+            // Remove old wires
+            document.querySelectorAll('.wire').forEach(el => el.remove());
+
+            if (!state.arduino) return;
+
+            const arduinoEl = state.components[state.arduino].element;
+            const arduinoRect = arduinoEl.getBoundingClientRect();
+            const canvasRect = canvas.getBoundingClientRect();
+            const arduinoX = arduinoRect.left - canvasRect.left + arduinoRect.width / 2;
+            const arduinoY = arduinoRect.top - canvasRect.top + arduinoRect.height / 2;
+
+            // Draw LED wire
+            if (state.led) {
+                const ledEl = state.components[state.led].element;
+                const ledRect = ledEl.getBoundingClientRect();
+                const ledX = ledRect.left - canvasRect.left + ledRect.width / 2;
+                const ledY = ledRect.top - canvasRect.top + ledRect.height / 2;
+                drawWire(arduinoX, arduinoY, ledX, ledY, 'led-wire');
+            }
+
+            // Draw Button wire
+            if (state.button) {
+                const buttonEl = state.components[state.button].element;
+                const buttonRect = buttonEl.getBoundingClientRect();
+                const buttonX = buttonRect.left - canvasRect.left + buttonRect.width / 2;
+                const buttonY = buttonRect.top - canvasRect.top + buttonRect.height / 2;
+                drawWire(arduinoX, arduinoY, buttonX, buttonY, 'button-wire');
+            }
+        }
+
+        function drawWire(x1, y1, x2, y2, className) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.classList.add('wire');
+            svg.classList.add(className);
+            svg.style.width = '100%';
+            svg.style.height = '100%';
+
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', x1);
+            line.setAttribute('y1', y1);
+            line.setAttribute('x2', x2);
+            line.setAttribute('y2', y2);
+
+            svg.appendChild(line);
+            canvas.insertBefore(svg, canvas.firstChild);
+        }
+
+        // Generate Arduino Code
+        function generateCode() {
+            if (!state.led && !state.button) {
+                generatedCode.innerHTML = '<span class="comment">// No components added yet</span>';
+                return;
+            }
+
+            let code = '<span class="comment">// Auto-generated Arduino Code</span>\n';
+            code += '<span class="comment">// FOSSEE OSHW - Arduino LED Simulator</span>\n\n';
+            
+            // Pin definitions
+            if (state.led) {
+                code += '<span class="keyword">const int</span> <span class="number">LED_PIN</span> = <span class="number">' + state.ledPin + '</span>;  <span class="comment">// LED connected to Digital Pin ' + state.ledPin + '</span>\n';
+            }
+            if (state.button) {
+                code += '<span class="keyword">const int</span> <span class="number">BUTTON_PIN</span> = <span class="number">' + state.buttonPin + '</span>;  <span class="comment">// Button connected to Digital Pin ' + state.buttonPin + '</span>\n';
+            }
+            
+            code += '\n<span class="keyword">void</span> <span class="function">setup</span>() {\n';
+            
+            if (state.led) {
+                code += '  <span class="function">pinMode</span>(<span class="number">LED_PIN</span>, <span class="number">OUTPUT</span>);  <span class="comment">// Set LED pin as output</span>\n';
+            }
+            if (state.button) {
+                code += '  <span class="function">pinMode</span>(<span class="number">BUTTON_PIN</span>, <span class="number">INPUT</span>);  <span class="comment">// Set button pin as input</span>\n';
+            }
+            
+            code += '}\n\n';
+            code += '<span class="keyword">void</span> <span class="function">loop</span>() {\n';
+            
+            if (state.led && state.button) {
+                code += '  <span class="keyword">int</span> buttonState = <span class="function">digitalRead</span>(<span class="number">BUTTON_PIN</span>);  <span class="comment">// Read button state</span>\n';
+                code += '  \n';
+                code += '  <span class="keyword">if</span> (buttonState == <span class="number">HIGH</span>) {\n';
+                code += '    <span class="function">digitalWrite</span>(<span class="number">LED_PIN</span>, <span class="number">HIGH</span>);  <span class="comment">// Turn LED ON</span>\n';
+                code += '  } <span class="keyword">else</span> {\n';
+                code += '    <span class="function">digitalWrite</span>(<span class="number">LED_PIN</span>, <span class="number">LOW</span>);  <span class="comment">// Turn LED OFF</span>\n';
+                code += '  }\n';
+            } else if (state.led) {
+                code += '  <span class="comment">// Add button to control LED</span>\n';
+            } else if (state.button) {
+                code += '  <span class="comment">// Add LED to see button state</span>\n';
+            }
+            
+            code += '}';
+
+            generatedCode.innerHTML = '<pre>' + code + '</pre>';
+        }
+
+        // ==================== SIMULATION ENGINE ====================
+        
+        // Button state tracking
+        let buttonPressed = false;
+        let simulationInterval = null;
+
+        // Setup button click interaction
+        function setupButtonInteraction() {
+            if (!state.button) return;
+            
+            const buttonElement = state.components[state.button].element;
+            
+            // Mouse down - button pressed
+            buttonElement.addEventListener('mousedown', () => {
+                if (!state.running) return;
+                console.log('🔴 Button PRESSED');
+                buttonPressed = true;
+                buttonElement.style.transform = 'scale(0.95)';
+            });
+            
+            // Mouse up - button released  
+            buttonElement.addEventListener('mouseup', () => {
+                if (!state.running) return;
+                console.log('⚪ Button RELEASED');
+                buttonPressed = false;
+                buttonElement.style.transform = 'scale(1)';
+            });
+            
+            // Mouse leave - in case user drags away
+            buttonElement.addEventListener('mouseleave', () => {
+                buttonPressed = false;
+                buttonElement.style.transform = 'scale(1)';
+            });
+        }
+
+        // Update LED visual state
+        function setLEDState(isOn) {
+            if (!state.led) return;
+            
+            const ledBulb = document.getElementById('ledBulb');
+            if (!ledBulb) return;
+            
+            console.log('💡 LED:', isOn ? 'ON' : 'OFF');
+            
+            if (isOn) {
+                ledBulb.classList.add('on');
+            } else {
+                ledBulb.classList.remove('on');
+            }
+        }
+
+        // Arduino simulation loop - runs continuously
+        function runSimulation() {
+            if (!state.led || !state.button || !state.running) return;
+            
+            // digitalRead(BUTTON_PIN)
+            const buttonState = buttonPressed ? 'HIGH' : 'LOW';
+            
+            // Arduino logic from generated code
+            if (buttonState === 'HIGH') {
+                setLEDState(true);   // digitalWrite(LED_PIN, HIGH)
+            } else {
+                setLEDState(false);  // digitalWrite(LED_PIN, LOW)
+            }
+        }
+
+        // View Toggle
+        componentViewBtn.addEventListener('click', () => {
+            componentViewBtn.classList.add('active');
+            codeViewBtn.classList.remove('active');
+            codePanel.classList.remove('active');
+        });
+
+        codeViewBtn.addEventListener('click', () => {
+            codeViewBtn.classList.add('active');
+            componentViewBtn.classList.remove('active');
+            codePanel.classList.add('active');
+        });
+
+        // Simulation Control - START
+        startBtn.addEventListener('click', () => {
+            state.running = true;
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            simStatus.classList.add('running');
+            statusText.textContent = 'Simulation Running';
+            
+            // Setup button interaction handlers
+            setupButtonInteraction();
+            
+            // Start simulation loop (runs every 50ms)
+            simulationInterval = setInterval(runSimulation, 50);
+            console.log('✅ Simulation STARTED');
+        });
+
+        // Simulation Control - STOP
+        stopBtn.addEventListener('click', () => {
+            state.running = false;
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            simStatus.classList.remove('running');
+            statusText.textContent = 'Simulation Stopped';
+            
+            // Stop simulation loop
+            if (simulationInterval) {
+                clearInterval(simulationInterval);
+                simulationInterval = null;
+            }
+            
+            // Reset states
+            setLEDState(false);
+            buttonPressed = false;
+            console.log('⏹️ Simulation STOPPED');
+        });
+
+        clearBtn.addEventListener('click', () => {
+            if (confirm('Clear all components?')) {
+                canvas.innerHTML = '<div class="empty-state"><h3>Drag Components Here</h3><p>Start by dragging an Arduino Uno from the palette</p></div>';
+                state.components = {};
+                state.arduino = null;
+                state.led = null;
+                state.button = null;
+                state.running = false;
+                updateComponentCount();
+                generateCode();
+                updateSimulationButtons();
+                startBtn.disabled = true;
+                stopBtn.disabled = true;
+                simStatus.classList.remove('running');
+                statusText.textContent = 'Ready';
+            }
+        });
+
+        // Update UI
+        function updateComponentCount() {
+            componentCount.textContent = Object.keys(state.components).length;
+        }
+
+        function updateSimulationButtons() {
+            const canSimulate = state.arduino && state.led && state.button;
+            startBtn.disabled = !canSimulate || state.running;
+            stopBtn.disabled = !state.running;
+        }
+
+        function hideEmptyState() {
+            const emptyState = canvas.querySelector('.empty-state');
+            if (emptyState) emptyState.remove();
+        }
+
+        // Window resize handler
+        window.addEventListener('resize', updateWiring);
+    </script>
+</body>
+</html>
